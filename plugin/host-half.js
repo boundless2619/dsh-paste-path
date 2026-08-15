@@ -35,7 +35,7 @@ return {
 
     const readClipboardPaths = async () => {
       const shell = ctx.get('shell')
-      if (shell === undefined) return { paths: [], source: 'no-shell' }
+      if (shell === undefined) return { paths: [], source: 'no-shell', error: null }
       try {
         const p = resolvePolicy()
         const command = [
@@ -57,7 +57,7 @@ return {
         // corrupt such paths.
         const cleaned = text.replace(/^\uFEFF/, '')
         const raw = cleaned.split(/\r?\n/).filter((s) => s.length > 0)
-        return { paths: Array.from(new Set(raw)), source: 'shell' }
+        return { paths: Array.from(new Set(raw)), source: 'shell', error: null }
       } catch (err) {
         return { paths: [], source: 'error', error: err instanceof Error ? err.message : String(err) }
       }
@@ -79,7 +79,9 @@ return {
         const matched = paths.filter((p) => names.has(String(p).split(/[\\/]/).pop().toLowerCase()))
         if (matched.length > 0) paths = matched
       }
-      return { paths, source: d.source, error: d.error }
+      // Normalize to lossless JSON for the wire: error must be null, never
+      // undefined (harness.handle rejects non-JSON values).
+      return { paths, source: d.source || 'unknown', error: d.error == null ? null : d.error }
     }))
   }
 }
