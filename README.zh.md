@@ -2,6 +2,8 @@
 
 一个 [DSH (DeepSeek Harness)](https://github.com/deepseek-ai/deepseek-harness) 插件：**在 Windows 资源管理器里复制文件，粘贴到 DSH 聊天输入框，自动插入该文件的真实绝对路径** —— 像 Codex 一样引用本地文件，全程不离开浏览器。
 
+> ⚠️ **本仓库不是 npm 包**：不能 `npm install`，也不能挂进 `cordis.yml`。`plugin/` 下两个文件是 **DSH `cordis_define` 工具用的函数体**（动态 Cordis 插件）。安装方法见下方 [安装与使用](#安装与使用)。
+
 ## 为什么需要它
 
 浏览器出于安全设计，永远不会暴露粘贴文件的真实绝对路径——`clipboardData.files[].name` 只能拿到文件名。Codex 能显示完整路径，是因为它跑在终端里而非浏览器。
@@ -19,6 +21,8 @@
 ## 安装与使用
 
 这是一个**动态 Cordis 插件**——无需 npm 安装，但只在当前会话内生效（DSH 重启后需要重新加载）。
+
+**🪄 零手动安装**：打开 DSH 对话，把 `plugin/host-half.js` 和 `plugin/client-half.js` 的内容贴进去，说一句：*"帮我安装这个动态插件：`code.host` 用第一段，`code.client` 用第二段，然后运行它。"* 它会自动帮你定义并运行。
 
 1. 在 DSH Web 界面调用 `cordis_define` 工具：
    - 把 `plugin/host-half.js` 的内容粘贴到 `code.host`
@@ -61,7 +65,7 @@ host.call('paste-paths', { files: [{name,size,type}] })
 ## 局限与路线图
 
 - **仅 Windows** —— 剪贴板技巧依赖 PowerShell `Get-Clipboard`；macOS（`osascript`/`pbpaste`）与 Linux（`xclip`）可在同一 Host 半区内扩展。
-- **动态生命周期** —— 目前是会话级插件，DSH 重启后消失；固化为 Host 组合安装（npm 包 + `dsh.client` 元数据 + `@Remote` RPC）是自然的下一个演进方向。
+- **动态生命周期** —— 目前是会话级插件，DSH 重启后消失；固化为 Host 组合安装目前**受上游限制**：静态插件的客户端半区需要 client→host 的 RPC 通道（`@Remote` / `ctx.remote`），而该装配要求在 DSH Web 组合里显式 import `/remote` 产物——这是只有 DSH 维护者才能为第三方包打开的构建期耦合。若官方开放该机制，可安装的 npm 形态（带 `dsh.client` 元数据）就是顺理成章的后续。
 - **仅 Chromium** —— 客户端半区使用 `DataTransfer`/`ClipboardEvent` 与捕获阶段监听。
 
 ## License

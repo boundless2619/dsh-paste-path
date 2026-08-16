@@ -2,6 +2,8 @@
 
 A [DSH (DeepSeek Harness)](https://github.com/deepseek-ai/deepseek-harness) plugin: **copy a file in Windows Explorer, paste it into the DSH chat input, and its real absolute path is inserted automatically** — the Codex-style file reference flow, without leaving the browser.
 
+> ⚠️ **This is NOT an npm package.** You cannot `npm install` it, and it cannot be mounted in `cordis.yml`. The two files under `plugin/` are **function bodies** for DSH's `cordis_define` tool (a dynamic Cordis plugin). To install, follow [Install & use](#install--use) below.
+
 ## Why this exists
 
 Browsers never expose the real absolute path of a pasted file — `clipboardData.files[].name` only gives the basename, by security design. Codex can show full paths because it runs in a terminal, not a browser.
@@ -20,6 +22,8 @@ This plugin works around that with a simple trick: at paste time, the **host hal
 ## Install & use
 
 This is a **dynamic Cordis plugin** — no npm install needed; it lives for the current session (reload after a DSH restart if you need it again).
+
+**🪄 Zero-manual-install option**: open a DSH chat, paste the contents of `plugin/host-half.js` and `plugin/client-half.js`, and say: *"Install this dynamic plugin: `code.host` from the first file, `code.client` from the second, then run it."* The agent defines and runs it for you.
 
 1. In the DSH web GUI, call the `cordis_define` tool:
    - paste `plugin/host-half.js` content into `code.host`
@@ -62,7 +66,7 @@ The clipboard query runs with `danger-full-access`. The dynamic host half hangs 
 ## Limitations / roadmap
 
 - **Windows only** — the clipboard trick relies on PowerShell `Get-Clipboard`. macOS (`osascript`/`pbpaste`) and Linux (`xclip`) support could be added on the same host half.
-- **Dynamic lifetime** — as shipped, the plugin is session-scoped and disappears on a DSH restart. A durable host-composition install (npm package with `dsh.client` metadata + `@Remote` RPC) is a natural follow-up.
+- **Dynamic lifetime** — as shipped, the plugin is session-scoped and disappears on a DSH restart. A durable host-composition install is possible but currently **blocked upstream**: a static plugin's client half needs the client→host RPC channel (`@Remote` / `ctx.remote`), and that assembly requires an explicit `/remote` value import inside the DSH web composition — a build-time coupling only DSH maintainers can open for third-party packages. If that changes, an installable npm form (with `dsh.client` metadata) becomes a straightforward follow-up.
 - **Chromium only** — the client half uses `DataTransfer`/`ClipboardEvent` and a capture-phase listener.
 
 ## License
