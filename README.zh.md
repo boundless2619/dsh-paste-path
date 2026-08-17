@@ -8,13 +8,13 @@
 
 浏览器出于安全设计，永远不会暴露粘贴文件的真实绝对路径——`clipboardData.files[].name` 只能拿到文件名。Codex 能显示完整路径，是因为它跑在终端里而非浏览器。
 
-本插件的绕过方案很简单：粘贴发生时，**Host 端读取 Windows 剪贴板的文件列表**（通过 PowerShell `Get-Clipboard -Format FileDropList`）。你在资源管理器里 `Ctrl+C` 复制文件后，剪贴板会保留完整的路径列表——所以 Host 能取回真实绝对路径并回传给浏览器。
+本插件的绕过方案很简单：粘贴发生时，**Host 端读取 Windows 剪贴板的文件列表**（通过嵌套 STA PowerShell + .NET `Clipboard.GetFileDropList()`，兼容 Windows PowerShell 5.1 与 PowerShell 7+）。你在资源管理器里 `Ctrl+C` 复制文件后，剪贴板会保留完整的路径列表——所以 Host 能取回真实绝对路径并回传给浏览器。
 
 ## 环境要求
 
 | 项目 | 要求 |
 | --- | --- |
-| 系统 | Windows（依赖 PowerShell `Get-Clipboard`） |
+| 系统 | Windows（PowerShell 5.1 或 7+ 均可） |
 | 浏览器 | Chromium 内核（Edge / Chrome） |
 | DSH | Web 界面，且后端与文件在同一台电脑的同一 Windows 会话（本机 localhost 即可） |
 
@@ -47,7 +47,7 @@
 host.call('paste-paths', { files: [{name,size,type}] })
         │
         ▼  Host 端执行（非受限、只读命令）：
-        │  Get-Clipboard -Format FileDropList  ──►  真实绝对路径
+        │  读剪贴板文件列表（.NET，兼容 PS 5.1 / 7）  ──►  真实绝对路径
         ▼
 在光标处插入路径（空格分隔，必要时加引号）
 ```
@@ -64,7 +64,7 @@ host.call('paste-paths', { files: [{name,size,type}] })
 
 ## 局限与路线图
 
-- **仅 Windows** —— 剪贴板技巧依赖 PowerShell `Get-Clipboard`；macOS（`osascript`/`pbpaste`）与 Linux（`xclip`）可在同一 Host 半区内扩展。
+- **仅 Windows** —— 剪贴板技巧依赖 Windows 剪贴板 API（.NET `Clipboard.GetFileDropList`），仅在 Windows 可用；macOS（`osascript`/`pbpaste`）与 Linux（`xclip`）可在同一 Host 半区内扩展。
 - **动态生命周期** —— 目前是会话级插件，DSH 重启后消失；固化为 Host 组合安装目前**受上游限制**：静态插件的客户端半区需要 client→host 的 RPC 通道（`@Remote` / `ctx.remote`），而该装配要求在 DSH Web 组合里显式 import `/remote` 产物——这是只有 DSH 维护者才能为第三方包打开的构建期耦合。若官方开放该机制，可安装的 npm 形态（带 `dsh.client` 元数据）就是顺理成章的后续。
 - **仅 Chromium** —— 客户端半区使用 `DataTransfer`/`ClipboardEvent` 与捕获阶段监听。
 

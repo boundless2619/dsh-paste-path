@@ -8,13 +8,13 @@ A [DSH (DeepSeek Harness)](https://github.com/deepseek-ai/deepseek-harness) plug
 
 Browsers never expose the real absolute path of a pasted file — `clipboardData.files[].name` only gives the basename, by security design. Codex can show full paths because it runs in a terminal, not a browser.
 
-This plugin works around that with a simple trick: at paste time, the **host half reads the Windows clipboard's file drop list** (`Get-Clipboard -Format FileDropList` via PowerShell). When you `Ctrl+C` a file in Explorer, the clipboard keeps the full path list — so the host can recover the real absolute paths and send them back to the browser.
+This plugin works around that with a simple trick: at paste time, the **host half reads the Windows clipboard's file drop list** (via a nested STA PowerShell process using .NET `Clipboard.GetFileDropList()` — works on both Windows PowerShell 5.1 and PowerShell 7+). When you `Ctrl+C` a file in Explorer, the clipboard keeps the full path list — so the host can recover the real absolute paths and send them back to the browser.
 
 ## Requirements
 
 | Thing | Requirement |
 | --- | --- |
-| OS | Windows (uses PowerShell `Get-Clipboard`) |
+| OS | Windows (PowerShell 5.1 or 7+ — both supported) |
 | Browser | Chromium-based (Edge / Chrome) |
 | DSH | Web GUI running on the same machine & Windows session as the files |
 | Note | DSH backend must be on the same PC as the browser (localhost setup works) |
@@ -48,7 +48,7 @@ Browser Ctrl+V (composer)
 host.call('paste-paths', { files: [{name,size,type}] })
         │
         ▼  host half runs (unconfined, read-only command):
-        │  Get-Clipboard -Format FileDropList  ──►  real absolute paths
+        │  read clipboard file list (.NET, PS 5.1 / 7 compatible)  ──►  real absolute paths
         ▼
 paths inserted at the caret (space-separated, quoted when needed)
 ```
@@ -65,7 +65,7 @@ The clipboard query runs with `danger-full-access`. The dynamic host half hangs 
 
 ## Limitations / roadmap
 
-- **Windows only** — the clipboard trick relies on PowerShell `Get-Clipboard`. macOS (`osascript`/`pbpaste`) and Linux (`xclip`) support could be added on the same host half.
+- **Windows only** — the clipboard trick relies on the Windows clipboard API (.NET `Clipboard.GetFileDropList`). macOS (`osascript`/`pbpaste`) and Linux (`xclip`) support could be added on the same host half.
 - **Dynamic lifetime** — as shipped, the plugin is session-scoped and disappears on a DSH restart. A durable host-composition install is possible but currently **blocked upstream**: a static plugin's client half needs the client→host RPC channel (`@Remote` / `ctx.remote`), and that assembly requires an explicit `/remote` value import inside the DSH web composition — a build-time coupling only DSH maintainers can open for third-party packages. If that changes, an installable npm form (with `dsh.client` metadata) becomes a straightforward follow-up.
 - **Chromium only** — the client half uses `DataTransfer`/`ClipboardEvent` and a capture-phase listener.
 
